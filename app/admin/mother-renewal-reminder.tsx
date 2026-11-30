@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useEffect, useState } from "react"
+import { Fragment, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import {
   AlertTriangleIcon,
@@ -31,6 +31,19 @@ import { formatDate } from "@/lib/date"
 
 const dismissedKey = "mother-renewal-reminder-dismissed"
 
+function subscribeToDismissed(onChange: () => void) {
+  window.addEventListener(dismissedKey, onChange)
+  return () => window.removeEventListener(dismissedKey, onChange)
+}
+
+function getDismissedSnapshot() {
+  return sessionStorage.getItem(dismissedKey) === "1"
+}
+
+function getServerDismissedSnapshot() {
+  return true
+}
+
 type Reminder = {
   id: string
   label: string
@@ -48,7 +61,12 @@ export function MotherRenewalReminder({
   reminders: Reminder[]
   today: string
 }) {
-  const [open, setOpen] = useState(false)
+  const dismissed = useSyncExternalStore(
+    subscribeToDismissed,
+    getDismissedSnapshot,
+    getServerDismissedSnapshot
+  )
+  const open = !dismissed
   const [detailsId, setDetailsId] = useState<string | null>(null)
   const [details, setDetails] = useState<AccountDetails | null>(null)
   const [detailsLoading, setDetailsLoading] = useState(false)
@@ -56,15 +74,11 @@ export function MotherRenewalReminder({
   const [copied, setCopied] = useState("")
   const [renewalId, setRenewalId] = useState<string | null>(null)
 
-  useEffect(() => {
-    setOpen(sessionStorage.getItem(dismissedKey) !== "1")
-  }, [])
-
   if (!reminders.length) return null
 
   function dismiss() {
     sessionStorage.setItem(dismissedKey, "1")
-    setOpen(false)
+    window.dispatchEvent(new Event(dismissedKey))
   }
 
   async function showDetails(id: string) {

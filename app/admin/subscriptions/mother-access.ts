@@ -11,8 +11,9 @@ export function boliviaToday(value = new Date()) {
   return `${part("year")}-${part("month")}-${part("day")}`
 }
 
-export function renewalStartDate(endsOn: string, today = boliviaToday()) {
-  return endsOn < today ? today : endsOn
+export function renewalStartDate(endsOn: string, _today = boliviaToday()) {
+  void _today
+  return endsOn
 }
 
 export function isMotherService(

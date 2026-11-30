@@ -63,5 +63,5 @@ test("calcula y resuelve incidencias de cuentas madre", () => {
   assert.equal(nextRenewalSuggestion("2026-01-31", "2026-01-10"), "2026-02-28")
   assert.equal(nextRenewalSuggestion("2026-07-15", "2026-07-18"), "2026-08-18")
   assert.equal(renewalStartDate("2026-08-31", "2026-08-15"), "2026-08-31")
-  assert.equal(renewalStartDate("2026-08-15", "2026-08-31"), "2026-08-31")
+  assert.equal(renewalStartDate("2026-08-15", "2026-08-31"), "2026-08-15")
 })

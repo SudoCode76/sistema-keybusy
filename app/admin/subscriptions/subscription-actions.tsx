@@ -51,7 +51,6 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { formatDate } from "@/lib/date"
 import { money } from "@/lib/money"
 import { telegramUrl, whatsappUrl } from "@/lib/phone"
 import { cn } from "@/lib/utils"
@@ -65,7 +64,7 @@ import {
   type ProductOption,
   type ProviderOption,
 } from "./sale-form"
-import { RenewSubscriptionForm } from "./renew-subscription-form"
+import { RenewSubscriptionDialog } from "./renew-subscription-form"
 import { ReplenishDaysDialog } from "./replenish-days-dialog"
 import {
   parseSecretPayload,
@@ -634,24 +633,12 @@ export function SubscriptionActions({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={renewOpen} onOpenChange={setRenewOpen}>
-        <DialogContent className="sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>Registrar renovación</DialogTitle>
-            <DialogDescription>
-              Inicio sugerido: {formatDate(subscription.renewalStartOn)}
-              {subscription.extraDays > 0
-                ? ` · La reposición de ${subscription.extraDays} días no se descontará de esta renovación`
-                : ""}
-            </DialogDescription>
-          </DialogHeader>
-          <RenewSubscriptionForm
-            binanceRate={binanceRate}
-            onSaved={() => setRenewOpen(false)}
-            subscription={subscription}
-          />
-        </DialogContent>
-      </Dialog>
+      <RenewSubscriptionDialog
+        binanceRate={binanceRate}
+        onOpenChange={setRenewOpen}
+        open={renewOpen}
+        subscription={subscription}
+      />
     </>
   )
 }
