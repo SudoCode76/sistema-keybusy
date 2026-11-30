@@ -42,12 +42,15 @@ export type SubscriptionRow = {
   customerTelegram: string | null
   productId: string
   productName: string
+  purchaseMode: string | null
+  allowAccountReuseOnCancel: boolean
   serviceName: string
   serviceDeliveryName: string
   serviceSlug: string
   serviceAccountId: string | null
   motherAccessIssueOn: string | null
   accountLabel: string | null
+  accountEmail: string | null
   slotLabel: string | null
   status: string
   startsOn: string
@@ -392,44 +395,7 @@ export function SubscriptionsTable({
                       products={products}
                       providers={providers}
                       binanceRate={binanceRate}
-                      subscription={{
-                        id: item.id,
-                        serviceName: item.serviceName,
-                        serviceDeliveryName: item.serviceDeliveryName,
-                        customerId: item.customerId,
-                        customerCountryId: item.customerCountryId,
-                        customerName: item.customerName,
-                        customerPhone: item.customerPhone,
-                        customerPhoneE164: item.customerPhoneE164,
-                        customerTelegram: item.customerTelegram,
-                        productId: item.productId,
-                        serviceSlug: item.serviceSlug,
-                        serviceAccountId: item.serviceAccountId,
-                        motherAccessIssueOn: item.motherAccessIssueOn,
-                        slotLabel: item.slotLabel,
-                        startsOn: item.startsOn,
-                        renewalStartOn: item.renewalStartOn,
-                        durationMonths: item.durationMonths,
-                        extraDays: item.extraDays,
-                        currentPriceAmount: item.currentPriceAmount,
-                        currentPriceCurrency: item.currentPriceCurrency,
-                        currentExchangeRate: item.currentExchangeRate,
-                        renewalMessageSentAt: item.renewalMessageSentAt,
-                        renewalMessageDays: item.renewalMessageDays,
-                        hasPurchaseCost: item.hasPurchaseCost,
-                        accountHistory: item.accountHistory,
-                        accountCostBob: item.accountCostBob,
-                        accountCostUsdt: item.accountCostUsdt,
-                        managedEmailId: item.managedEmailId,
-                        purchaseCost: item.purchaseCost,
-                        accountLabel: item.accountLabel,
-                        notes: item.notes,
-                        productName: item.productName,
-                        status: item.status,
-                        detail: item.detail,
-                        account: item.account,
-                        endsOn: item.endsOn,
-                      }}
+                      subscription={item}
                     />
                   </TableCell>
                 </TableRow>

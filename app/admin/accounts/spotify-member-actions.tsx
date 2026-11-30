@@ -1,7 +1,7 @@
 "use client"
 
 import { useActionState, useState } from "react"
-import { CopyIcon, MoreHorizontalIcon } from "lucide-react"
+import { CopyIcon, MoreHorizontalIcon, PencilIcon } from "lucide-react"
 import { unstable_rethrow } from "next/navigation"
 
 import { assignPendingSpotifyMember, cancelSubscription, moveSpotifyMember, promoteSpotifyMemberToMother, removeOrphanedSpotifyMember, removeSpotifyMember, updateSpotifyMember, updateSpotifyMemberName } from "@/app/actions"
@@ -11,9 +11,11 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { cn } from "@/lib/utils"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -34,9 +36,9 @@ function CopyValue({ label, value }: { label: string; value: string | null }) {
 
   if (!value) {
     return (
-      <div className="grid gap-1 border-b pb-3 last:border-b-0 last:pb-0">
-        <span className="text-xs text-muted-foreground">{label}</span>
-        <span>-</span>
+      <div className="flex items-center justify-between gap-4 rounded-2xl border border-border/60 bg-muted/30 px-3.5 py-2.5">
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+        <span className="text-sm text-muted-foreground">-</span>
       </div>
     )
   }
@@ -50,17 +52,21 @@ function CopyValue({ label, value }: { label: string; value: string | null }) {
   }
 
   return (
-    <div className="grid gap-1 border-b pb-3 last:border-b-0 last:pb-0">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <button
+    <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-border/60 bg-muted/35 px-3.5 py-2.5 transition-colors hover:bg-muted/55">
+      <div className="min-w-0 flex-1">
+        <span className="block text-xs font-medium text-muted-foreground">{label}</span>
+        <span className="mt-0.5 block min-w-0 break-all text-sm font-medium">{text}</span>
+      </div>
+      <Button
         aria-label={`Copiar ${label}`}
-        className="flex max-w-full items-center gap-2 text-left font-medium hover:text-primary"
+        className="shrink-0 rounded-full text-muted-foreground hover:bg-background/80 hover:text-foreground"
         onClick={copyValue}
+        size="icon-sm"
         type="button"
+        variant="ghost"
       >
-        <span className="min-w-0 break-all">{text}</span>
-        {copied ? <span className="text-xs text-muted-foreground">Copiado</span> : <CopyIcon className="size-4 shrink-0" />}
-      </button>
+        {copied ? <span className="px-1 text-xs text-emerald-500">OK</span> : <CopyIcon />}
+      </Button>
     </div>
   )
 }
@@ -234,11 +240,19 @@ export function SpotifyMemberActions({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger className={buttonVariants({ variant: "outline", size: "sm" })}>
+        <DropdownMenuTrigger
+          className={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "rounded-full border-border/70 bg-background/60 px-3 hover:bg-accent"
+          )}
+        >
           <MoreHorizontalIcon data-icon="inline-start" />
           Opciones
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-48">
+        <DropdownMenuContent
+          align="end"
+          className="min-w-48 rounded-2xl border border-border/80 p-1.5 shadow-lg ring-0"
+        >
           <DropdownMenuGroup>
             <CopyAccountDataItem
               cutoffDate={member.endsOn}
@@ -566,44 +580,46 @@ export function SpotifyMemberActions({
       </Dialog>
 
       <Dialog open={viewOpen} onOpenChange={setViewOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Cuenta del miembro</DialogTitle>
+        <DialogContent className="flex max-h-[88vh] flex-col gap-0 overflow-hidden rounded-3xl border border-border/80 p-0 sm:max-w-lg">
+          <DialogHeader className="shrink-0 border-b border-border/60 px-5 pt-5 pb-4 pr-12 sm:px-6">
+            <DialogTitle className="text-lg font-semibold tracking-tight">
+              Cuenta del miembro
+            </DialogTitle>
             <DialogDescription>{member.serviceAccountLabel}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 text-sm">
+          <div className="minimal-scrollbar grid min-h-0 flex-1 gap-3 overflow-y-auto px-5 py-4 text-sm sm:px-6">
             <CopyValue label="Correo de la cuenta" value={member.loginEmail} />
             <CopyValue label="Contraseña de la cuenta" value={member.loginPassword} />
             <CopyValue label="Contraseña del correo" value={member.emailPassword} />
-            <div className="flex items-start justify-between gap-4 border-b pb-2">
+            <div className="flex items-start justify-between gap-4 rounded-2xl border border-border/60 bg-muted/30 px-3.5 py-2.5">
               <span className="text-muted-foreground">Nombre</span>
               <span className="text-right font-medium">{member.memberName || "Sin nombre"}</span>
             </div>
-            <div className="flex items-start justify-between gap-4 border-b pb-2">
+            <div className="flex items-start justify-between gap-4 rounded-2xl border border-border/60 bg-muted/30 px-3.5 py-2.5">
               <span className="text-muted-foreground">Cliente</span>
               <span className="text-right font-medium">{member.customerName}</span>
             </div>
-            <div className="flex items-start justify-between gap-4 border-b pb-2">
+            <div className="flex items-start justify-between gap-4 rounded-2xl border border-border/60 bg-muted/30 px-3.5 py-2.5">
               <span className="text-muted-foreground">Correo o contacto</span>
               <span className="max-w-[65%] break-all text-right">{member.contact || "-"}</span>
             </div>
-            <div className="flex items-start justify-between gap-4 border-b pb-2">
+            <div className="flex items-start justify-between gap-4 rounded-2xl border border-border/60 bg-muted/30 px-3.5 py-2.5">
               <span className="text-muted-foreground">Perfil</span>
               <span className="text-right">{member.profileLabel || "Miembro familiar"}</span>
             </div>
-            <div className="flex items-start justify-between gap-4 border-b pb-2">
+            <div className="flex items-start justify-between gap-4 rounded-2xl border border-border/60 bg-muted/30 px-3.5 py-2.5">
               <span className="text-muted-foreground">Estado</span>
               <span className="text-right">{member.status}</span>
             </div>
-            <div className="flex items-start justify-between gap-4 border-b pb-2">
+            <div className="flex items-start justify-between gap-4 rounded-2xl border border-border/60 bg-muted/30 px-3.5 py-2.5">
               <span className="text-muted-foreground">Inicio</span>
               <span className="text-right">{formatDate(member.startsOn)}</span>
             </div>
-            <div className="flex items-start justify-between gap-4 border-b pb-2">
+            <div className="flex items-start justify-between gap-4 rounded-2xl border border-border/60 bg-muted/30 px-3.5 py-2.5">
               <span className="text-muted-foreground">Finaliza</span>
               <span className="text-right">{formatDate(member.endsOn)}</span>
             </div>
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start justify-between gap-4 rounded-2xl border border-border/60 bg-muted/30 px-3.5 py-2.5">
               <span className="text-muted-foreground">Duración</span>
               <span className="text-right">
                 {member.durationMonths
@@ -612,6 +628,30 @@ export function SpotifyMemberActions({
               </span>
             </div>
           </div>
+          <DialogFooter className="mx-0 mb-0 shrink-0 flex-row items-center justify-end gap-2 rounded-none border-t border-border/60 bg-muted/20 px-5 py-3.5 sm:px-6">
+            <Button
+              className="rounded-full"
+              onClick={() => setViewOpen(false)}
+              type="button"
+              variant="ghost"
+            >
+              Cerrar
+            </Button>
+            {member.status !== "removed" ? (
+              <Button
+                className="rounded-full px-5"
+                onClick={() => {
+                  setViewOpen(false)
+                  setEditTargetAccountId(accountId)
+                  setEditOpen(true)
+                }}
+                type="button"
+              >
+                <PencilIcon data-icon="inline-start" />
+                Editar
+              </Button>
+            ) : null}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -650,7 +690,7 @@ export function SpotifyMemberActions({
       </Dialog>
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="minimal-scrollbar max-h-[90vh] overflow-y-auto rounded-3xl border border-border/80 sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Editar miembro Spotify</DialogTitle>
             <DialogDescription>

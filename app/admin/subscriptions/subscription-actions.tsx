@@ -1,11 +1,8 @@
 "use client"
 
-import Link from "next/link"
 import { useActionState, useState } from "react"
 import {
   BellIcon,
-  CheckIcon,
-  CopyIcon,
   MoreHorizontalIcon,
   RotateCcwIcon,
   XIcon,
@@ -22,7 +19,7 @@ import {
   setRenewalMessageSent,
 } from "@/app/actions"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
@@ -54,16 +51,15 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { formatBoliviaDateTime, formatDate } from "@/lib/date"
-import { AccountHistoryList, type AccountHistoryEntry } from "./account-history-list"
+import { formatDate } from "@/lib/date"
 import { money } from "@/lib/money"
 import { telegramUrl, whatsappUrl } from "@/lib/phone"
+import { cn } from "@/lib/utils"
 
 import { FormSubmitButton } from "../accounts/form-submit-button"
 import { CopyAccountDataItem } from "../accounts/copy-account-data-item"
 import { canOfferAccountReuse } from "../accounts/account-availability"
 import {
-  EditSaleForm,
   type AccountOption,
   type CountryOption,
   type ProductOption,
@@ -71,129 +67,12 @@ import {
 } from "./sale-form"
 import { RenewSubscriptionForm } from "./renew-subscription-form"
 import { ReplenishDaysDialog } from "./replenish-days-dialog"
-
-type SubscriptionRow = {
-  id: string
-  customerId: string
-  customerCountryId: string
-  customerName: string
-  customerPhone: string | null
-  customerPhoneE164: string | null
-  customerTelegram: string | null
-  productId: string
-  serviceSlug: string
-  serviceAccountId: string | null
-  motherAccessIssueOn: string | null
-  slotLabel: string | null
-  startsOn: string
-  renewalStartOn: string
-  durationMonths: number
-  extraDays: number
-  currentPriceAmount: number
-  currentPriceCurrency: "BOB" | "USDT"
-  currentExchangeRate: number | null
-  renewalMessageSentAt: string | null
-  renewalMessageDays: number | null
-  hasPurchaseCost: boolean
-  accountHistory: AccountHistoryEntry[]
-  accountCostBob: number
-  accountCostUsdt: number
-  managedEmailId: string | null
-  purchaseCost: {
-    providerId: string | null
-    amount: number
-    currency: "BOB" | "USDT"
-  } | null
-  accountLabel: string | null
-  notes: string | null
-  productName: string
-  serviceName: string
-  serviceDeliveryName: string
-  status: string
-  endsOn: string
-  account: {
-    login_email: string | null
-    username: string | null
-    provider_id: string | null
-    email_address_id: string | null
-    base_cost_amount: number
-    base_cost_currency: "BOB" | "USDT"
-    two_factor_url: string | null
-    account_credentials?: {
-      secret_payload: string | null
-      platform_password_changed_at: string | null
-    } | null
-    spotify_family_plans?: {
-      invite_url: string | null
-      address: string | null
-    } | null
-  } | null
-  detail: {
-    login_email: string | null
-    login_password: string | null
-    login_password_changed_at: string | null
-    email_password: string | null
-    invitation_email: string | null
-    profile_label: string | null
-    notes: string | null
-    visible_to_customer: boolean
-    visible_fields: string[]
-  } | null
-}
-
-function parseSecretPayload(payload: string | null | undefined) {
-  const parsed: Record<string, string> = {}
-
-  for (const line of payload?.split(/\r?\n/) ?? []) {
-    const [key, ...valueParts] = line.split(":")
-    const value = valueParts.join(":").trim()
-    if (key?.trim() && value) {
-      parsed[key.trim()] = value
-    }
-  }
-
-  return parsed
-}
-
-function CopyLine({
-  label,
-  value,
-  changedAt,
-}: {
-  label: string
-  value: string | null | undefined
-  changedAt?: string | null
-}) {
-  const [copied, setCopied] = useState(false)
-
-  if (!value) {
-    return null
-  }
-
-  async function copy() {
-    await navigator.clipboard.writeText(value ?? "")
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1200)
-  }
-
-  return (
-    <div className="flex min-w-0 items-center justify-between gap-3 rounded-lg border p-2">
-      <div className="min-w-0 flex-1">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="break-all text-sm">{value}</p>
-        {changedAt !== undefined ? (
-          <p className="mt-1 text-xs text-muted-foreground">
-            Último cambio: {changedAt ? formatBoliviaDateTime(changedAt) : "Sin registro"}
-          </p>
-        ) : null}
-      </div>
-      <Button type="button" variant="ghost" size="icon-sm" onClick={copy}>
-        {copied ? <CheckIcon /> : <CopyIcon />}
-        <span className="sr-only">Copiar</span>
-      </Button>
-    </div>
-  )
-}
+import {
+  parseSecretPayload,
+  SubscriptionAccountEditDialog,
+  SubscriptionAccountViewDialog,
+} from "./subscription-account-dialogs"
+import type { SubscriptionRow } from "./subscriptions-table"
 
 export function SubscriptionActions({
   subscription,
@@ -283,71 +162,10 @@ export function SubscriptionActions({
   )
   const platformPassword =
     accountSecrets.platform_password ?? accountSecrets.password
-  const editableProducts = products.filter(
-    (product) => product.serviceSlug === subscription.serviceSlug
-  )
-  const editInitialValues = {
-    subscriptionId: subscription.id,
-    customerId: subscription.customerId,
-    countryId: subscription.customerCountryId || defaultCountryId || "",
-    phone: subscription.customerPhone ?? "",
-    telegramUsername: subscription.customerTelegram ?? "",
-    productSlug: subscriptionProduct?.slug ?? "",
-    serviceAccountId: subscription.serviceAccountId,
-    providerId:
-      subscription.purchaseCost?.providerId ??
-      subscription.account?.provider_id ??
-      null,
-    accountLabel: subscription.accountLabel ?? "",
-    managedEmailId: subscription.managedEmailId,
-    loginEmail:
-      subscription.detail?.login_email ??
-      subscription.account?.login_email ??
-      "",
-    loginPassword: subscription.detail?.login_password ?? platformPassword ?? "",
-    emailPassword:
-      subscription.detail?.email_password ?? accountSecrets.email_password ?? "",
-    invitationEmail: subscription.detail?.invitation_email ?? "",
-    profileLabel:
-      subscription.detail?.profile_label ?? subscription.slotLabel ?? "",
-    twoFactorUrl: subscription.account?.two_factor_url ?? "",
-    startsOn: subscription.startsOn,
-    durationMonths: subscription.durationMonths,
-    priceAmount: subscription.currentPriceAmount,
-    priceCurrency: subscription.currentPriceCurrency,
-    purchaseAmount:
-      subscription.purchaseCost?.amount ??
-      subscription.account?.base_cost_amount ??
-      0,
-    purchaseCurrency:
-      subscription.purchaseCost?.currency ??
-      subscription.account?.base_cost_currency ??
-      "USDT",
-    notes: subscription.notes ?? "",
-    accessNotes: subscription.detail?.notes ?? "",
-  } as const
-  const extraPasswords = Object.entries(accountSecrets).filter(
-    ([key]) =>
-      key.toLowerCase().includes("password") &&
-      !["password", "platform_password", "email_password"].includes(key)
-  )
   const customerEmail = subscription.detail?.login_email
   const customerPassword = subscription.detail?.login_password
-  const customerEmailPassword = subscription.detail?.email_password
   const inventoryEmail =
     subscription.account?.login_email ?? subscription.account?.username
-  const inventoryEmailPassword = accountSecrets.email_password
-  const hasDifferentInventory = Boolean(
-    (inventoryEmail && inventoryEmail !== customerEmail) ||
-      (platformPassword && platformPassword !== customerPassword) ||
-      (inventoryEmailPassword &&
-        inventoryEmailPassword !== customerEmailPassword) ||
-      extraPasswords.length ||
-      subscription.account?.spotify_family_plans?.invite_url ||
-      subscription.account?.spotify_family_plans?.address ||
-      subscription.account?.two_factor_url
-  )
-  const platformPasswordLabel = `Contraseña de ${subscription.serviceName}`
   const renewalMessage =
     subscription.serviceSlug === "spotify"
       ? "Hola, ¿desea renovar su suscripcion a spotify?"
@@ -359,12 +177,18 @@ export function SubscriptionActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          className={buttonVariants({ variant: "outline", size: "sm" })}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "rounded-full border-border/70 bg-background/60 px-3 hover:bg-accent"
+          )}
         >
           <MoreHorizontalIcon data-icon="inline-start" />
           Opciones
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent
+          align="end"
+          className="min-w-48 rounded-2xl border border-border/80 p-1.5 shadow-lg ring-0"
+        >
           <DropdownMenuGroup>
             <DropdownMenuItem onClick={() => setViewOpen(true)}>
               Ver cuenta
@@ -646,91 +470,23 @@ export function SubscriptionActions({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={viewOpen} onOpenChange={setViewOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-          <DialogHeader className="min-w-0">
-            <DialogTitle>Cuenta del usuario</DialogTitle>
-            <DialogDescription>{subscription.productName}</DialogDescription>
-          </DialogHeader>
-          <div className="grid min-w-0 gap-4 overflow-x-hidden">
-            <section className="grid min-w-0 gap-2" aria-labelledby={`customer-account-${subscription.id}`}>
-              <h3 className="text-sm font-medium" id={`customer-account-${subscription.id}`}>
-                Cuenta del cliente
-              </h3>
-              <CopyLine label="Correo o usuario de acceso" value={customerEmail} />
-              <CopyLine
-                changedAt={subscription.serviceSlug === "spotify" ? subscription.detail?.login_password_changed_at : undefined}
-                label={platformPasswordLabel}
-                value={customerPassword}
-              />
-              <CopyLine label="Contraseña del correo" value={customerEmailPassword} />
-              {subscription.serviceSlug === "spotify" ? null : (
-                <CopyLine label="Correo invitado" value={subscription.detail?.invitation_email} />
-              )}
-              <CopyLine label="Perfil" value={subscription.detail?.profile_label} />
-              <CopyLine label="Notas" value={subscription.detail?.notes} />
-            </section>
+      <SubscriptionAccountViewDialog
+        onEdit={() => setOpen(true)}
+        onOpenChange={setViewOpen}
+        open={viewOpen}
+        subscription={subscription}
+      />
 
-            {hasDifferentInventory ? (
-              <section className="grid min-w-0 gap-2 border-t pt-4" aria-labelledby={`inventory-account-${subscription.id}`}>
-                <h3 className="text-sm font-medium" id={`inventory-account-${subscription.id}`}>
-                  {subscription.serviceSlug === "spotify" ? "Cuenta madre Spotify" : "Cuenta de inventario"}
-                </h3>
-                <CopyLine label="Correo o usuario de acceso" value={inventoryEmail} />
-                <CopyLine
-                  changedAt={subscription.serviceSlug === "spotify" ? subscription.account?.account_credentials?.platform_password_changed_at : undefined}
-                  label={platformPasswordLabel}
-                  value={platformPassword}
-                />
-                <CopyLine label="Contraseña del correo" value={inventoryEmailPassword} />
-                {extraPasswords.map(([key, value]) => (
-                  <CopyLine key={key} label={key} value={value} />
-                ))}
-                <CopyLine label="Enlace del plan familiar" value={subscription.account?.spotify_family_plans?.invite_url} />
-                <CopyLine label="Dirección del plan familiar" value={subscription.account?.spotify_family_plans?.address} />
-                <CopyLine label="Enlace 2FA" value={subscription.account?.two_factor_url} />
-              </section>
-            ) : null}
-            {subscription.serviceSlug === "chatgpt-private" ? (
-                <div className="mt-4 rounded-lg border p-3 text-sm">
-                  <div className="font-medium">Gasto del cliente</div>
-                  <div>{money(subscription.accountCostBob, "BOB")} · {money(subscription.accountCostUsdt, "USDT")}</div>
-                </div>
-            ) : null}
-            <div className="mt-4 rounded-lg border p-3">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span className="font-medium">Historial de cuentas</span>
-                <Link className="text-primary hover:underline" href={`/admin/customers/${subscription.customerId}/history`}>
-                  Ver todo el historial del cliente
-                </Link>
-              </div>
-              <AccountHistoryList
-                currentAccountId={subscription.serviceAccountId}
-                entries={subscription.accountHistory}
-                saleStatus={subscription.status}
-              />
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl">
-          <DialogHeader>
-            <DialogTitle>Editar venta</DialogTitle>
-            <DialogDescription>{subscription.productName}</DialogDescription>
-          </DialogHeader>
-          <EditSaleForm
-            accounts={accounts}
-            countries={countries}
-            defaultCountryId={defaultCountryId}
-            initialValues={editInitialValues}
-            onSaved={() => setOpen(false)}
-            products={editableProducts}
-            providers={providers}
-          />
-        </DialogContent>
-      </Dialog>
+      <SubscriptionAccountEditDialog
+        accounts={accounts}
+        countries={countries}
+        defaultCountryId={defaultCountryId}
+        onOpenChange={setOpen}
+        open={open}
+        products={products}
+        providers={providers}
+        subscription={subscription}
+      />
 
       <Dialog open={replaceOpen} onOpenChange={setReplaceOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">

@@ -15,11 +15,12 @@ import { money } from "@/lib/money"
 
 import { DashboardPendingRenewals } from "./dashboard-pending-renewals"
 import { RenewalComparisonCharts, SalesTrendCharts } from "./sales-trend-charts"
+import {
+  hydrateSubscriptionRows,
+  SUBSCRIPTION_ROW_SELECT,
+} from "./subscriptions/data"
 import { boliviaToday } from "./subscriptions/mother-access"
-
-function one<T>(value: T | T[] | null): T | null {
-  return Array.isArray(value) ? value[0] ?? null : value
-}
+import { getSaleFormContext } from "./subscriptions/sale-form-context"
 
 export default async function AdminPage() {
   const { supabase, profile } = await requireUser()
@@ -69,13 +70,12 @@ export default async function AdminPage() {
     { data: salesTrends },
     { data: comparison, error: comparisonError },
     binanceRate,
+    saleFormContext,
   ] = await Promise.all([
     supabase.from("admin_dashboard_summary").select("*").maybeSingle(),
     supabase
       .from("subscriptions")
-      .select(
-        "id, status, slot_label, ends_on, duration_months, current_price_amount, current_price_currency, current_exchange_rate, customers(display_name, phone_e164), products(name, purchase_mode, allow_account_reuse_on_cancel, services(slug)), service_accounts(label, login_email, username, email_addresses(email)), subscription_access_details(login_email), email_usages(email_address_id, ended_at, email_addresses(email))"
-      )
+      .select(SUBSCRIPTION_ROW_SELECT)
       .not("status", "in", "(canceled,inactive)")
       .lte("ends_on", today)
       .order("ends_on", { ascending: true })
@@ -88,6 +88,7 @@ export default async function AdminPage() {
       .order("service_name", { ascending: true }),
     supabase.from("admin_monthly_renewal_comparison").select("*").maybeSingle(),
     rate,
+    getSaleFormContext(supabase, today),
   ])
 
   const newPayments = Number(current?.collected_new_count ?? 0)
@@ -96,43 +97,11 @@ export default async function AdminPage() {
   const pendingRenewals = Number(current?.pending_renewal_count ?? 0)
   const overdueRenewals = Number(current?.overdue_renewal_count ?? 0)
   const upcomingRenewals = Number(current?.upcoming_renewal_count ?? 0)
-  const pendingRenewalRows = (renewals ?? []).map((item) => {
-    const customer = one(item.customers)
-    const product = one(item.products)
-    const service = one(product?.services ?? null)
-    const account = one(item.service_accounts)
-    const detail = one(item.subscription_access_details)
-    const activeEmailUsage = (item.email_usages ?? []).find(
-      (usage) => usage.ended_at === null
-    )
-    const managedEmail = one(activeEmailUsage?.email_addresses ?? null)
-    const accountInventoryEmail = one(account?.email_addresses ?? null)
-    const accountEmail =
-      managedEmail?.email ??
-      detail?.login_email ??
-      account?.login_email ??
-      accountInventoryEmail?.email ??
-      account?.username ??
-      null
-
-    return {
-      id: item.id,
-      customerName: customer?.display_name ?? "Cliente",
-      customerPhoneE164: customer?.phone_e164 ?? null,
-      productName: product?.name ?? "Ítem",
-      serviceSlug: service?.slug ?? null,
-      accountLabel: account?.label ?? item.slot_label ?? null,
-      accountEmail,
-      purchaseMode: product?.purchase_mode ?? null,
-      allowAccountReuseOnCancel: Boolean(product?.allow_account_reuse_on_cancel),
-      endsOn: item.ends_on,
-      renewalStartOn: item.ends_on < today ? today : item.ends_on,
-      durationMonths: Number(item.duration_months ?? 1),
-      currentPriceAmount: Number(item.current_price_amount ?? 0),
-      currentPriceCurrency: item.current_price_currency === "USDT" ? ("USDT" as const) : ("BOB" as const),
-      currentExchangeRate: binanceRate?.value ?? item.current_exchange_rate,
-    }
-  })
+  const pendingRenewalRows = await hydrateSubscriptionRows(
+    supabase,
+    (renewals ?? []) as unknown as Parameters<typeof hydrateSubscriptionRows>[1],
+    today
+  )
 
   return (
     <>
@@ -234,7 +203,16 @@ export default async function AdminPage() {
         }}
       />
 
-      <DashboardPendingRenewals rows={pendingRenewalRows} today={today} />
+      <DashboardPendingRenewals
+        accounts={saleFormContext.accounts}
+        binanceRate={binanceRate?.value ?? null}
+        countries={saleFormContext.countries}
+        defaultCountryId={saleFormContext.defaultCountryId}
+        products={saleFormContext.products}
+        providers={saleFormContext.providers}
+        rows={pendingRenewalRows}
+        today={today}
+      />
     </>
   )
 }

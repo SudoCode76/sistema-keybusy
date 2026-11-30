@@ -14,6 +14,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogForm,
   DialogHeader,
   DialogTitle,
@@ -37,11 +38,16 @@ import {
 } from "@/components/ui/select"
 import { formatDate } from "@/lib/date"
 import Link from "next/link"
-import { CheckIcon, CopyIcon, MoreHorizontalIcon } from "lucide-react"
+import { CheckIcon, CopyIcon, MoreHorizontalIcon, PencilIcon } from "lucide-react"
 import { useState } from "react"
+
+import { parseSecretPayload } from "@/app/admin/subscriptions/subscription-account-dialogs"
+import { cn } from "@/lib/utils"
 
 import { FormSubmitButton } from "./form-submit-button"
 import { CopyAccountDataItem } from "./copy-account-data-item"
+
+export { parseSecretPayload }
 
 type ServiceOption = {
   id: string
@@ -113,20 +119,6 @@ function one<T>(value: Nested<T>) {
   return Array.isArray(value) ? value[0] : value
 }
 
-export function parseSecretPayload(payload: string | null | undefined) {
-  const parsed: Record<string, string> = {}
-
-  for (const line of payload?.split(/\r?\n/) ?? []) {
-    const [key, ...valueParts] = line.split(":")
-    const value = valueParts.join(":").trim()
-    if (key?.trim() && value) {
-      parsed[key.trim()] = value
-    }
-  }
-
-  return parsed
-}
-
 function durationText(startedAt: string | null, deadAt: string | null) {
   if (!startedAt) return null
 
@@ -154,16 +146,22 @@ function CopyField({ label, value }: { label: string; value: string | null | und
   }
 
   return (
-    <Field>
-      <FieldLabel>{label}</FieldLabel>
-      <div className="flex items-center justify-between gap-3 rounded-lg border p-2">
-        <p className="min-w-0 truncate text-sm">{value}</p>
-        <Button type="button" variant="ghost" size="icon-sm" onClick={copy}>
-          {copied ? <CheckIcon /> : <CopyIcon />}
-          <span className="sr-only">Copiar</span>
-        </Button>
+    <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-border/60 bg-muted/35 px-3.5 py-2.5 transition-colors hover:bg-muted/55">
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <p className="mt-0.5 truncate text-sm font-medium">{value}</p>
       </div>
-    </Field>
+      <Button
+        className="shrink-0 rounded-full text-muted-foreground hover:bg-background/80 hover:text-foreground"
+        onClick={copy}
+        size="icon-sm"
+        type="button"
+        variant="ghost"
+      >
+        {copied ? <CheckIcon className="text-emerald-500" /> : <CopyIcon />}
+        <span className="sr-only">Copiar</span>
+      </Button>
+    </div>
   )
 }
 
@@ -232,11 +230,19 @@ export function InventoryActions({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger className={buttonVariants({ variant: "outline", size: "sm" })}>
+        <DropdownMenuTrigger
+          className={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "rounded-full border-border/70 bg-background/60 px-3 hover:bg-accent"
+          )}
+        >
           <MoreHorizontalIcon data-icon="inline-start" />
           Opciones
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-40">
+        <DropdownMenuContent
+          align="end"
+          className="min-w-44 rounded-2xl border border-border/80 p-1.5 shadow-lg ring-0"
+        >
           <DropdownMenuGroup>
             <CopyAccountDataItem
               cutoffDate={account.renewal_due_on}
@@ -529,12 +535,14 @@ export function InventoryActions({
       </Dialog>
 
       <Dialog open={viewOpen} onOpenChange={setViewOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>{account.label}</DialogTitle>
+        <DialogContent className="flex max-h-[88vh] flex-col gap-0 overflow-hidden rounded-3xl border border-border/80 p-0 sm:max-w-xl">
+          <DialogHeader className="shrink-0 border-b border-border/60 px-5 pt-5 pb-4 pr-12 sm:px-6">
+            <DialogTitle className="text-lg font-semibold tracking-tight">
+              {account.label}
+            </DialogTitle>
             <DialogDescription>Datos listos para copiar.</DialogDescription>
           </DialogHeader>
-          <FieldGroup>
+          <div className="minimal-scrollbar grid min-h-0 flex-1 gap-2 overflow-y-auto px-5 py-4 sm:px-6">
             <CopyField label="Correo" value={account.login_email ?? account.username} />
             <CopyField label="Contraseña plataforma" value={platformPassword} />
             <CopyField label="Contraseña correo" value={emailPassword} />
@@ -554,12 +562,33 @@ export function InventoryActions({
               </>
             ) : null}
             <CopyField label="Reemplazada por" value={replacementLabel} />
-          </FieldGroup>
+          </div>
+          <DialogFooter className="mx-0 mb-0 shrink-0 flex-row items-center justify-end gap-2 rounded-none border-t border-border/60 bg-muted/20 px-5 py-3.5 sm:px-6">
+            <Button
+              className="rounded-full"
+              onClick={() => setViewOpen(false)}
+              type="button"
+              variant="ghost"
+            >
+              Cerrar
+            </Button>
+            <Button
+              className="rounded-full px-5"
+              onClick={() => {
+                setViewOpen(false)
+                setEditOpen(true)
+              }}
+              type="button"
+            >
+              <PencilIcon data-icon="inline-start" />
+              Editar
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="minimal-scrollbar max-h-[90vh] overflow-y-auto rounded-3xl border border-border/80 sm:max-w-2xl">
           <DialogTitle className="sr-only">Editar inventario</DialogTitle>
           <InventoryForm
             account={account}
