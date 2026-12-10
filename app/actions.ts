@@ -773,7 +773,7 @@ export async function createService(formData: FormData) {
 export async function createPlatformWithProduct(formData: FormData) {
   const { supabase } = await requireAdmin()
   const platformName = requireValue(formData.get("platform_name"), "Plataforma")
-  const productName = requireValue(formData.get("product_name"), "Item")
+  const productName = formText(formData.get("product_name")) ?? platformName
   const accountModel = formText(formData.get("account_model"))
   if (accountModel !== "mother" && accountModel !== "private") {
     throw new Error("Selecciona cómo se venderá la plataforma")
@@ -784,29 +784,32 @@ export async function createPlatformWithProduct(formData: FormData) {
   const productSlug = slugify(
     formText(formData.get("product_slug")) ?? productName
   )
-  const { error } = await supabase.rpc("create_platform_with_product", {
-    p_platform_name: platformName,
-    p_platform_slug: platformSlug,
-    p_description: formText(formData.get("description")),
-    p_product_name: productName,
-    p_product_slug: productSlug,
-    p_product_type: formText(formData.get("product_type")) ?? "profile",
-    p_account_model: accountModel,
-    p_default_seat_capacity:
-      accountModel === "mother"
-        ? formNumber(formData.get("default_seat_capacity"), 1)
-        : null,
-    p_access_fields: accessFields(formData),
-    p_duration_months: formNumber(formData.get("default_duration_months"), 1),
-    p_sale_amount: formNumber(formData.get("default_price_amount")),
-    p_sale_currency: currency(formData.get("default_price_currency")),
-    p_sale_exchange_rate:
-      formNumber(formData.get("default_exchange_rate")) || null,
-    p_purchase_amount: formNumber(formData.get("default_purchase_amount")),
-    p_purchase_currency: currency(formData.get("default_purchase_currency")),
-    p_purchase_exchange_rate:
-      formNumber(formData.get("default_purchase_exchange_rate")) || null,
-  })
+  const { data: createdProductId, error } = await supabase.rpc(
+    "create_platform_with_product",
+    {
+      p_platform_name: platformName,
+      p_platform_slug: platformSlug,
+      p_description: formText(formData.get("description")),
+      p_product_name: productName,
+      p_product_slug: productSlug,
+      p_product_type: formText(formData.get("product_type")) ?? "profile",
+      p_account_model: accountModel,
+      p_default_seat_capacity:
+        accountModel === "mother"
+          ? formNumber(formData.get("default_seat_capacity"), 1)
+          : null,
+      p_access_fields: accessFields(formData),
+      p_duration_months: formNumber(formData.get("default_duration_months"), 1),
+      p_sale_amount: formNumber(formData.get("default_price_amount")),
+      p_sale_currency: currency(formData.get("default_price_currency")),
+      p_sale_exchange_rate:
+        formNumber(formData.get("default_exchange_rate")) || null,
+      p_purchase_amount: formNumber(formData.get("default_purchase_amount")),
+      p_purchase_currency: currency(formData.get("default_purchase_currency")),
+      p_purchase_exchange_rate:
+        formNumber(formData.get("default_purchase_exchange_rate")) || null,
+    }
+  )
 
   if (error) {
     throw new Error(
@@ -816,18 +819,65 @@ export async function createPlatformWithProduct(formData: FormData) {
     )
   }
 
+  const productUpdateQuery = supabase.from("products").update({
+    is_default: true,
+    allow_account_reuse_on_cancel:
+      accountModel === "private" &&
+      formData.get("allow_account_reuse_on_cancel") === "1",
+  })
+
   await insertOrThrow(
-    supabase
-      .from("products")
-      .update({
-        allow_account_reuse_on_cancel:
-          formData.get("allow_account_reuse_on_cancel") === "1",
-      })
-      .eq("slug", productSlug)
+    typeof createdProductId === "string"
+      ? productUpdateQuery.eq("id", createdProductId)
+      : productUpdateQuery.eq("slug", productSlug)
   )
 
   revalidatePath("/admin/services")
   revalidatePath("/admin/subscriptions")
+  revalidatePath("/admin/settings")
+  revalidateAccountPages()
+}
+
+export async function updateService(formData: FormData) {
+  const { supabase } = await requireAdmin()
+  const id = requireValue(formData.get("id"), "Plataforma")
+  const name = requireValue(formData.get("name"), "Plataforma")
+  const description = formText(formData.get("description"))
+
+  const { data: existing, error: existingError } = await supabase
+    .from("services")
+    .select("account_model")
+    .eq("id", id)
+    .single()
+
+  if (existingError || !existing) {
+    throw existingError ?? new Error("Plataforma no encontrada")
+  }
+
+  const payload: {
+    name: string
+    description: string | null
+    default_seat_capacity?: number
+  } = {
+    name,
+    description,
+  }
+
+  if (existing.account_model === "mother") {
+    const capacity = formNumber(formData.get("default_seat_capacity"), 1)
+    if (capacity < 1) {
+      throw new Error("Define al menos un cupo por cuenta madre")
+    }
+    payload.default_seat_capacity = capacity
+  }
+
+  await insertOrThrow(
+    supabase.from("services").update(payload).eq("id", id).select("id").single()
+  )
+
+  revalidatePath("/admin/services")
+  revalidatePath("/admin/subscriptions")
+  revalidatePath("/admin/settings")
   revalidateAccountPages()
 }
 
@@ -884,6 +934,17 @@ export async function createProduct(formData: FormData) {
 export async function updateProductPrice(formData: FormData) {
   const { supabase } = await requireAdmin()
   const id = requireValue(formData.get("id"), "Producto")
+  const { data: existing, error: existingError } = await supabase
+    .from("products")
+    .select("purchase_mode")
+    .eq("id", id)
+    .single()
+
+  if (existingError || !existing) {
+    throw existingError ?? new Error("Producto no encontrado")
+  }
+
+  const isIndividual = existing.purchase_mode === "individual"
 
   await insertOrThrow(
     supabase
@@ -905,16 +966,14 @@ export async function updateProductPrice(formData: FormData) {
         default_exchange_rate:
           formNumber(formData.get("default_exchange_rate")) || null,
         access_fields: accessFields(formData),
-        default_purchase_amount: formNumber(
-          formData.get("default_purchase_amount")
-        ),
-        default_purchase_currency: currency(
-          formData.get("default_purchase_currency")
-        ),
-        default_purchase_exchange_rate:
-          formNumber(formData.get("default_purchase_exchange_rate")) || null,
-        allow_account_reuse_on_cancel:
-          formData.get("allow_account_reuse_on_cancel") === "1",
+        ...(isIndividual && {
+          default_purchase_amount: formNumber(formData.get("default_purchase_amount")),
+          default_purchase_currency: currency(formData.get("default_purchase_currency")),
+          default_purchase_exchange_rate:
+            formNumber(formData.get("default_purchase_exchange_rate")) || null,
+          allow_account_reuse_on_cancel:
+            formData.get("allow_account_reuse_on_cancel") === "1",
+        }),
       })
       .eq("id", id)
       .select("id")
@@ -923,6 +982,8 @@ export async function updateProductPrice(formData: FormData) {
 
   revalidatePath("/admin/services")
   revalidatePath("/admin/subscriptions")
+  revalidatePath("/admin/settings")
+  revalidateAccountPages()
 }
 
 export async function setServiceStatus(formData: FormData) {
@@ -948,10 +1009,36 @@ export async function setServiceStatus(formData: FormData) {
     if (error) {
       throw error
     }
+  } else {
+    const { data: serviceProducts, error: productsError } = await supabase
+      .from("products")
+      .select("id, status, is_default")
+      .eq("service_id", id)
+
+    if (productsError) {
+      throw productsError
+    }
+
+    const hasActiveProduct = (serviceProducts ?? []).some(
+      (item) => item.status === "active"
+    )
+    if (!hasActiveProduct && serviceProducts && serviceProducts.length > 0) {
+      const target =
+        serviceProducts.find((item) => item.is_default) ?? serviceProducts[0]
+      const { error: activateError } = await supabase
+        .from("products")
+        .update({ status: "active" })
+        .eq("id", target.id)
+      if (activateError) {
+        throw activateError
+      }
+    }
   }
 
   revalidatePath("/admin/services")
   revalidatePath("/admin/subscriptions")
+  revalidatePath("/admin/settings")
+  revalidateAccountPages()
 }
 
 export async function setProductStatus(formData: FormData) {
